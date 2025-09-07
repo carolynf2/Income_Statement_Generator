@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Income Statement Generator</title>
+    <script src="node_modules/jspdf/dist/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f6fa;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            padding: 30px 0;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .sidebar {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            height: fit-content;
+        }
+
+        .sidebar h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+
+        .controls {
+            margin-bottom: 30px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #34495e;
+        }
+
+        .control-group input, .control-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ecf0f1;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .format-toggle {
+            display: flex;
+            gap: 10px;
+        }
+
+        .format-toggle button {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #ecf0f1;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .format-toggle button.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .item-library {
+            margin-bottom: 30px;
+        }
+
+        .item-category {
+            margin-bottom: 20px;
+        }
+
+        .item-category h4 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .draggable-items {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .draggable-item {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            padding: 12px;
+            border-radius: 6px;
+            cursor: grab;
+            transition: all 0.3s;
+            user-select: none;
+        }
+
+        .draggable-item:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+
+        .draggable-item.revenue {
+            border-left: 4px solid #27ae60;
+        }
+
+        .draggable-item.expense {
+            border-left: 4px solid #e74c3c;
+        }
+
+        .statement-area {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            min-height: 600px;
+        }
+
+        .statement-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #ecf0f1;
+        }
+
+        .statement-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .period-info {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+        }
+
+        .drop-zone {
+            min-height: 100px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 6px;
+            margin: 15px 0;
+            padding: 20px;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #667eea;
+            background-color: #f8f9ff;
+        }
+
+        .drop-zone-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #95a5a6;
+            font-size: 0.9rem;
+            pointer-events: none;
+        }
+
+        .drop-zone.has-items .drop-zone-label {
+            display: none;
+        }
+
+        .statement-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border-left: 4px solid;
+            position: relative;
+        }
+
+        .statement-item.revenue {
+            border-left-color: #27ae60;
+        }
+
+        .statement-item.expense {
+            border-left-color: #e74c3c;
+        }
+
+        .statement-item input {
+            width: 120px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: right;
+        }
+
+        .remove-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .statement-section {
+            margin-bottom: 25px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .calculation-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            font-weight: 600;
+            border-top: 2px solid #34495e;
+            border-bottom: 1px solid #34495e;
+        }
+
+        .calculation-row.total {
+            background: #34495e;
+            color: white;
+            border-radius: 6px;
+            font-size: 1.1rem;
+        }
+
+        .subtotal {
+            border-top: 1px solid #bdc3c7;
+            color: #2c3e50;
+        }
+
+        .comparison-toggle {
+            margin-bottom: 20px;
+        }
+
+        .comparison-toggle button {
+            padding: 10px 20px;
+            margin-right: 10px;
+            border: 2px solid #ecf0f1;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .comparison-toggle button.active {
+            background: #27ae60;
+            color: white;
+            border-color: #27ae60;
+        }
+
+        .period-columns {
+            display: none;
+        }
+
+        .period-columns.active {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .period-header {
+            font-weight: 600;
+            text-align: center;
+            padding: 10px;
+            background: #ecf0f1;
+            border-radius: 6px;
+        }
+
+        .common-size {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .period-columns.active {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+        }
+
+        .export-buttons {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .export-buttons button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-primary:hover, .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Income Statement Generator</h1>
+            <p>Interactive drag-and-drop income statement builder for accounting students</p>
+        </div>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="controls">
+                    <h3>Statement Configuration</h3>
+                    
+                    <div class="control-group">
+                        <label for="company-name">Company Name:</label>
+                        <input type="text" id="company-name" placeholder="Enter company name" value="Sample Company Inc.">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="period-end">Period Ending:</label>
+                        <input type="date" id="period-end" value="2023-12-31">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Statement Format:</label>
+                        <div class="format-toggle">
+                            <button class="format-btn active" data-format="multi-step">Multi-Step</button>
+                            <button class="format-btn" data-format="single-step">Single-Step</button>
+                        </div>
+                    </div>
+
+                    <div class="comparison-toggle">
+                        <label>Comparison View:</label>
+                        <button id="comparison-btn">Enable Period Comparison</button>
+                        <button id="common-size-btn">Show Common Size %</button>
+                    </div>
+                </div>
+
+                <div class="item-library">
+                    <h3>Drag Items to Statement</h3>
+                    
+                    <div class="item-category">
+                        <h4>Revenue Items</h4>
+                        <div class="draggable-items">
+                            <div class="draggable-item revenue" draggable="true" data-type="revenue" data-name="Sales Revenue">
+                                Sales Revenue
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="revenue" data-name="Service Revenue">
+                                Service Revenue
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="revenue" data-name="Interest Income">
+                                Interest Income
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="revenue" data-name="Rental Income">
+                                Rental Income
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="revenue" data-name="Other Revenue">
+                                Other Revenue
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="item-category">
+                        <h4>Cost of Goods Sold</h4>
+                        <div class="draggable-items">
+                            <div class="draggable-item expense" draggable="true" data-type="cogs" data-name="Cost of Goods Sold">
+                                Cost of Goods Sold
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="cogs" data-name="Materials">
+                                Direct Materials
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="cogs" data-name="Direct Labor">
+                                Direct Labor
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="cogs" data-name="Manufacturing Overhead">
+                                Manufacturing Overhead
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="item-category">
+                        <h4>Operating Expenses</h4>
+                        <div class="draggable-items">
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Salaries Expense">
+                                Salaries Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Rent Expense">
+                                Rent Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Utilities Expense">
+                                Utilities Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Depreciation Expense">
+                                Depreciation Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Insurance Expense">
+                                Insurance Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Marketing Expense">
+                                Marketing Expense
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="operating" data-name="Office Supplies">
+                                Office Supplies
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="item-category">
+                        <h4>Other Items</h4>
+                        <div class="draggable-items">
+                            <div class="draggable-item expense" draggable="true" data-type="other" data-name="Interest Expense">
+                                Interest Expense
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="other" data-name="Gain on Sale of Assets">
+                                Gain on Sale of Assets
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="other" data-name="Loss on Sale of Assets">
+                                Loss on Sale of Assets
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="tax" data-name="Income Tax Expense">
+                                Income Tax Expense
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="item-category">
+                        <h4>Discontinued Operations</h4>
+                        <div class="draggable-items">
+                            <div class="draggable-item revenue" draggable="true" data-type="discontinued" data-name="Income from Discontinued Operations">
+                                Income from Discontinued Operations
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="discontinued" data-name="Loss from Discontinued Operations">
+                                Loss from Discontinued Operations
+                            </div>
+                            <div class="draggable-item revenue" draggable="true" data-type="discontinued" data-name="Gain on Disposal of Discontinued Operations">
+                                Gain on Disposal of Discontinued Operations
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="discontinued" data-name="Loss on Disposal of Discontinued Operations">
+                                Loss on Disposal of Discontinued Operations
+                            </div>
+                            <div class="draggable-item expense" draggable="true" data-type="discontinued" data-name="Tax Effect on Discontinued Operations">
+                                Tax Effect on Discontinued Operations
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="export-buttons">
+                    <button class="btn-primary" onclick="exportToPDF()">Export to PDF</button>
+                    <button class="btn-secondary" onclick="printStatement()">Print</button>
+                </div>
+            </div>
+
+            <div class="statement-area">
+                <div class="statement-header">
+                    <div class="statement-title" id="statement-title">Sample Company Inc.</div>
+                    <div class="period-info" id="period-info">For Year Ended December 31, 2023</div>
+                </div>
+
+                <div id="multi-step-format">
+                    <div class="statement-section">
+                        <div class="section-title">Revenue</div>
+                        <div class="drop-zone" id="revenue-zone" data-type="revenue">
+                            <div class="drop-zone-label">Drop revenue items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Total Revenue</span>
+                            <span id="total-revenue">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Cost of Goods Sold</div>
+                        <div class="drop-zone" id="cogs-zone" data-type="cogs">
+                            <div class="drop-zone-label">Drop COGS items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Total Cost of Goods Sold</span>
+                            <span id="total-cogs">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row">
+                        <span>Gross Profit</span>
+                        <span id="gross-profit">$0</span>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Operating Expenses</div>
+                        <div class="drop-zone" id="operating-zone" data-type="operating">
+                            <div class="drop-zone-label">Drop operating expense items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Total Operating Expenses</span>
+                            <span id="total-operating">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row">
+                        <span>Operating Income</span>
+                        <span id="operating-income">$0</span>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Other Income (Expense)</div>
+                        <div class="drop-zone" id="other-zone" data-type="other">
+                            <div class="drop-zone-label">Drop other income/expense items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Net Other Income (Expense)</span>
+                            <span id="net-other">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row">
+                        <span>Income Before Taxes</span>
+                        <span id="income-before-tax">$0</span>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Income Tax</div>
+                        <div class="drop-zone" id="tax-zone" data-type="tax">
+                            <div class="drop-zone-label">Drop tax expense items here</div>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row">
+                        <span>Income from Continuing Operations</span>
+                        <span id="income-from-continuing">$0</span>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Discontinued Operations</div>
+                        <div class="drop-zone" id="discontinued-zone" data-type="discontinued">
+                            <div class="drop-zone-label">Drop discontinued operations items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Net Income (Loss) from Discontinued Operations</span>
+                            <span id="net-discontinued">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row total">
+                        <span>Net Income</span>
+                        <span id="net-income">$0</span>
+                    </div>
+                </div>
+
+                <div id="single-step-format" style="display: none;">
+                    <div class="statement-section">
+                        <div class="section-title">Revenues</div>
+                        <div class="drop-zone" id="all-revenue-zone" data-type="all-revenue">
+                            <div class="drop-zone-label">Drop all revenue items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Total Revenues</span>
+                            <span id="total-all-revenue">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="statement-section">
+                        <div class="section-title">Expenses</div>
+                        <div class="drop-zone" id="all-expense-zone" data-type="all-expense">
+                            <div class="drop-zone-label">Drop all expense items here</div>
+                        </div>
+                        <div class="calculation-row subtotal">
+                            <span>Total Expenses</span>
+                            <span id="total-all-expense">$0</span>
+                        </div>
+                    </div>
+
+                    <div class="calculation-row total">
+                        <span>Net Income</span>
+                        <span id="net-income-single">$0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentFormat = 'multi-step';
+        let showComparison = false;
+        let showCommonSize = false;
+        let statementData = {
+            revenue: [],
+            cogs: [],
+            operating: [],
+            other: [],
+            tax: [],
+            discontinued: [],
+            allRevenue: [],
+            allExpense: []
+        };
+
+        // Initialize drag and drop functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDragAndDrop();
+            setupEventListeners();
+            updateStatement();
+        });
+
+        function initializeDragAndDrop() {
+            const draggableItems = document.querySelectorAll('.draggable-item');
+            const dropZones = document.querySelectorAll('.drop-zone');
+
+            draggableItems.forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+            });
+
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('drop', handleDrop);
+                zone.addEventListener('dragenter', handleDragEnter);
+                zone.addEventListener('dragleave', handleDragLeave);
+            });
+        }
+
+        function handleDragStart(e) {
+            e.dataTransfer.setData('text/plain', JSON.stringify({
+                type: this.dataset.type,
+                name: this.dataset.name,
+                className: this.className
+            }));
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+            const dropZoneType = this.dataset.type;
+            
+            // Check if item can be dropped in this zone
+            if (canDropItem(data.type, dropZoneType)) {
+                addItemToStatement(data, dropZoneType);
+            }
+        }
+
+        function canDropItem(itemType, dropZoneType) {
+            if (currentFormat === 'single-step') {
+                if (dropZoneType === 'all-revenue' && itemType === 'revenue') return true;
+                if (dropZoneType === 'all-expense' && (itemType === 'cogs' || itemType === 'operating' || itemType === 'other' || itemType === 'tax' || itemType === 'discontinued')) return true;
+            } else {
+                if (itemType === dropZoneType) return true;
+                if (dropZoneType === 'other' && (itemType === 'revenue' || itemType === 'expense')) return true;
+                if (dropZoneType === 'discontinued' && itemType === 'discontinued') return true;
+            }
+            return false;
+        }
+
+        function addItemToStatement(data, dropZoneType) {
+            const item = {
+                id: Date.now(),
+                name: data.name,
+                type: data.type,
+                value: 0,
+                dropZone: dropZoneType
+            };
+
+            if (currentFormat === 'single-step') {
+                if (dropZoneType === 'all-revenue') {
+                    statementData.allRevenue.push(item);
+                } else {
+                    statementData.allExpense.push(item);
+                }
+            } else {
+                statementData[dropZoneType].push(item);
+            }
+
+            renderStatement();
+            updateCalculations();
+        }
+
+        function removeItem(id, category) {
+            statementData[category] = statementData[category].filter(item => item.id !== id);
+            renderStatement();
+            updateCalculations();
+        }
+
+        function renderStatement() {
+            if (currentFormat === 'single-step') {
+                renderSingleStep();
+            } else {
+                renderMultiStep();
+            }
+        }
+
+        function renderMultiStep() {
+            const categories = ['revenue', 'cogs', 'operating', 'other', 'tax', 'discontinued'];
+            
+            categories.forEach(category => {
+                const zone = document.getElementById(`${category}-zone`);
+                const items = statementData[category];
+                
+                zone.innerHTML = items.length === 0 ? 
+                    `<div class="drop-zone-label">Drop ${category} items here</div>` : '';
+                
+                if (items.length > 0) {
+                    zone.classList.add('has-items');
+                }
+                
+                items.forEach(item => {
+                    const itemElement = createStatementItemElement(item, category);
+                    zone.appendChild(itemElement);
+                });
+            });
+        }
+
+        function renderSingleStep() {
+            const allRevenueZone = document.getElementById('all-revenue-zone');
+            const allExpenseZone = document.getElementById('all-expense-zone');
+            
+            // Render revenue items
+            allRevenueZone.innerHTML = statementData.allRevenue.length === 0 ? 
+                '<div class="drop-zone-label">Drop all revenue items here</div>' : '';
+            
+            if (statementData.allRevenue.length > 0) {
+                allRevenueZone.classList.add('has-items');
+            }
+            
+            statementData.allRevenue.forEach(item => {
+                const itemElement = createStatementItemElement(item, 'allRevenue');
+                allRevenueZone.appendChild(itemElement);
+            });
+            
+            // Render expense items
+            allExpenseZone.innerHTML = statementData.allExpense.length === 0 ? 
+                '<div class="drop-zone-label">Drop all expense items here</div>' : '';
+            
+            if (statementData.allExpense.length > 0) {
+                allExpenseZone.classList.add('has-items');
+            }
+            
+            statementData.allExpense.forEach(item => {
+                const itemElement = createStatementItemElement(item, 'allExpense');
+                allExpenseZone.appendChild(itemElement);
+            });
+        }
+
+        function createStatementItemElement(item, category) {
+            const div = document.createElement('div');
+            div.className = `statement-item ${item.type}`;
+            div.innerHTML = `
+                <span>${item.name}</span>
+                <div>
+                    <input type="number" value="${item.value}" 
+                           onchange="updateItemValue(${item.id}, '${category}', this.value)" 
+                           step="0.01">
+                    <button class="remove-btn" onclick="removeItem(${item.id}, '${category}')">×</button>
+                </div>
+            `;
+            return div;
+        }
+
+        function updateItemValue(id, category, value) {
+            const item = statementData[category].find(item => item.id === id);
+            if (item) {
+                item.value = parseFloat(value) || 0;
+                updateCalculations();
+            }
+        }
+
+        function updateCalculations() {
+            if (currentFormat === 'single-step') {
+                updateSingleStepCalculations();
+            } else {
+                updateMultiStepCalculations();
+            }
+        }
+
+        function updateMultiStepCalculations() {
+            const totalRevenue = sumItems(statementData.revenue);
+            const totalCogs = sumItems(statementData.cogs);
+            const grossProfit = totalRevenue - totalCogs;
+            const totalOperating = sumItems(statementData.operating);
+            const operatingIncome = grossProfit - totalOperating;
+            const netOther = sumOtherItems(statementData.other);
+            const incomeBeforeTax = operatingIncome + netOther;
+            const totalTax = sumItems(statementData.tax);
+            const incomeFromContinuing = incomeBeforeTax - totalTax;
+            const netDiscontinued = sumDiscontinuedItems(statementData.discontinued);
+            const netIncome = incomeFromContinuing + netDiscontinued;
+
+            document.getElementById('total-revenue').textContent = formatCurrency(totalRevenue);
+            document.getElementById('total-cogs').textContent = formatCurrency(totalCogs);
+            document.getElementById('gross-profit').textContent = formatCurrency(grossProfit);
+            document.getElementById('total-operating').textContent = formatCurrency(totalOperating);
+            document.getElementById('operating-income').textContent = formatCurrency(operatingIncome);
+            document.getElementById('net-other').textContent = formatCurrency(netOther);
+            document.getElementById('income-before-tax').textContent = formatCurrency(incomeBeforeTax);
+            document.getElementById('income-from-continuing').textContent = formatCurrency(incomeFromContinuing);
+            document.getElementById('net-discontinued').textContent = formatCurrency(netDiscontinued);
+            document.getElementById('net-income').textContent = formatCurrency(netIncome);
+
+            if (showCommonSize && totalRevenue > 0) {
+                updateCommonSizePercentages(totalRevenue);
+            }
+        }
+
+        function updateSingleStepCalculations() {
+            const totalRevenue = sumItems(statementData.allRevenue);
+            const totalExpense = sumItems(statementData.allExpense);
+            const netIncome = totalRevenue - totalExpense;
+
+            document.getElementById('total-all-revenue').textContent = formatCurrency(totalRevenue);
+            document.getElementById('total-all-expense').textContent = formatCurrency(totalExpense);
+            document.getElementById('net-income-single').textContent = formatCurrency(netIncome);
+        }
+
+        function sumItems(items) {
+            return items.reduce((sum, item) => sum + item.value, 0);
+        }
+
+        function sumOtherItems(items) {
+            return items.reduce((sum, item) => {
+                return item.type === 'revenue' ? sum + item.value : sum - item.value;
+            }, 0);
+        }
+
+        function sumDiscontinuedItems(items) {
+            return items.reduce((sum, item) => {
+                // For discontinued operations, gains/income are positive, losses/expenses are negative
+                if (item.name.includes('Income') || item.name.includes('Gain')) {
+                    return sum + item.value;
+                } else if (item.name.includes('Loss') || item.name.includes('Tax Effect')) {
+                    return sum - item.value;
+                } else {
+                    // Default handling based on item type
+                    return item.type === 'revenue' ? sum + item.value : sum - item.value;
+                }
+            }, 0);
+        }
+
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
+
+        function updateCommonSizePercentages(totalRevenue) {
+            // Add common size percentages next to amounts
+            document.querySelectorAll('.calculation-row span:last-child').forEach(span => {
+                const amount = parseFloat(span.textContent.replace(/[$,]/g, ''));
+                const percentage = ((amount / totalRevenue) * 100).toFixed(1);
+                if (!span.querySelector('.common-size')) {
+                    const commonSizeSpan = document.createElement('span');
+                    commonSizeSpan.className = 'common-size';
+                    commonSizeSpan.textContent = ` (${percentage}%)`;
+                    span.appendChild(commonSizeSpan);
+                }
+            });
+        }
+
+        function setupEventListeners() {
+            // Format toggle
+            document.querySelectorAll('.format-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    const format = this.dataset.format;
+                    switchFormat(format);
+                });
+            });
+
+            // Company name and period updates
+            document.getElementById('company-name').addEventListener('input', updateStatement);
+            document.getElementById('period-end').addEventListener('change', updateStatement);
+
+            // Comparison and common size toggles
+            document.getElementById('comparison-btn').addEventListener('click', toggleComparison);
+            document.getElementById('common-size-btn').addEventListener('click', toggleCommonSize);
+        }
+
+        function switchFormat(format) {
+            currentFormat = format;
+            
+            // Clear existing data when switching formats
+            Object.keys(statementData).forEach(key => {
+                statementData[key] = [];
+            });
+            
+            if (format === 'single-step') {
+                document.getElementById('multi-step-format').style.display = 'none';
+                document.getElementById('single-step-format').style.display = 'block';
+            } else {
+                document.getElementById('multi-step-format').style.display = 'block';
+                document.getElementById('single-step-format').style.display = 'none';
+            }
+            
+            renderStatement();
+            updateCalculations();
+        }
+
+        function updateStatement() {
+            const companyName = document.getElementById('company-name').value;
+            const periodEnd = document.getElementById('period-end').value;
+            
+            document.getElementById('statement-title').textContent = companyName;
+            
+            const date = new Date(periodEnd);
+            const formattedDate = date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('period-info').textContent = `For Year Ended ${formattedDate}`;
+        }
+
+        function toggleComparison() {
+            showComparison = !showComparison;
+            const btn = document.getElementById('comparison-btn');
+            btn.textContent = showComparison ? 'Disable Period Comparison' : 'Enable Period Comparison';
+            btn.classList.toggle('active');
+            
+            // Period comparison would require additional UI - placeholder for future enhancement
+            if (showComparison) {
+                alert('Period comparison feature would display multiple columns for different periods. This is a demonstration of the concept.');
+            }
+        }
+
+        function toggleCommonSize() {
+            showCommonSize = !showCommonSize;
+            const btn = document.getElementById('common-size-btn');
+            btn.textContent = showCommonSize ? 'Hide Common Size %' : 'Show Common Size %';
+            btn.classList.toggle('active');
+            
+            if (showCommonSize) {
+                updateCalculations();
+            } else {
+                // Remove common size percentages
+                document.querySelectorAll('.common-size').forEach(span => span.remove());
+            }
+        }
+
+        function exportToPDF() {
+            if (typeof window.jsPDF === 'undefined') {
+                alert('jsPDF library not loaded. Please check the script import.');
+                return;
+            }
+
+            const { jsPDF } = window.jsPDF;
+            const doc = new jsPDF();
+            
+            // Get statement data
+            const companyName = document.getElementById('company-name').value;
+            const periodInfo = document.getElementById('period-info').textContent;
+            
+            // PDF styling
+            doc.setFontSize(20);
+            doc.text(companyName, 20, 30);
+            doc.setFontSize(16);
+            doc.text('Income Statement', 20, 40);
+            doc.setFontSize(12);
+            doc.text(periodInfo, 20, 50);
+            
+            let yPosition = 70;
+            
+            if (currentFormat === 'multi-step') {
+                // Multi-step format
+                doc.setFontSize(14);
+                doc.text('Revenue:', 20, yPosition);
+                yPosition += 10;
+                
+                // Revenue items
+                statementData.revenue.forEach(item => {
+                    doc.setFontSize(12);
+                    doc.text(`  ${item.name}`, 25, yPosition);
+                    doc.text(formatCurrency(item.value), 150, yPosition);
+                    yPosition += 8;
+                });
+                
+                const totalRevenue = sumItems(statementData.revenue);
+                doc.text('Total Revenue', 25, yPosition);
+                doc.text(formatCurrency(totalRevenue), 150, yPosition);
+                yPosition += 15;
+                
+                // Cost of Goods Sold
+                doc.setFontSize(14);
+                doc.text('Cost of Goods Sold:', 20, yPosition);
+                yPosition += 10;
+                
+                statementData.cogs.forEach(item => {
+                    doc.setFontSize(12);
+                    doc.text(`  ${item.name}`, 25, yPosition);
+                    doc.text(formatCurrency(item.value), 150, yPosition);
+                    yPosition += 8;
+                });
+                
+                const totalCogs = sumItems(statementData.cogs);
+                doc.text('Total Cost of Goods Sold', 25, yPosition);
+                doc.text(formatCurrency(totalCogs), 150, yPosition);
+                yPosition += 10;
+                
+                const grossProfit = totalRevenue - totalCogs;
+                doc.setFontSize(14);
+                doc.text('Gross Profit', 25, yPosition);
+                doc.text(formatCurrency(grossProfit), 150, yPosition);
+                yPosition += 15;
+                
+                // Operating Expenses
+                doc.text('Operating Expenses:', 20, yPosition);
+                yPosition += 10;
+                
+                statementData.operating.forEach(item => {
+                    doc.setFontSize(12);
+                    doc.text(`  ${item.name}`, 25, yPosition);
+                    doc.text(formatCurrency(item.value), 150, yPosition);
+                    yPosition += 8;
+                });
+                
+                const totalOperating = sumItems(statementData.operating);
+                doc.text('Total Operating Expenses', 25, yPosition);
+                doc.text(formatCurrency(totalOperating), 150, yPosition);
+                yPosition += 10;
+                
+                const operatingIncome = grossProfit - totalOperating;
+                doc.setFontSize(14);
+                doc.text('Operating Income', 25, yPosition);
+                doc.text(formatCurrency(operatingIncome), 150, yPosition);
+                yPosition += 15;
+                
+                // Other Income/Expense
+                if (statementData.other.length > 0) {
+                    doc.text('Other Income (Expense):', 20, yPosition);
+                    yPosition += 10;
+                    
+                    statementData.other.forEach(item => {
+                        doc.setFontSize(12);
+                        const amount = item.type === 'revenue' ? item.value : -item.value;
+                        doc.text(`  ${item.name}`, 25, yPosition);
+                        doc.text(formatCurrency(amount), 150, yPosition);
+                        yPosition += 8;
+                    });
+                    
+                    const netOther = sumOtherItems(statementData.other);
+                    doc.text('Net Other Income (Expense)', 25, yPosition);
+                    doc.text(formatCurrency(netOther), 150, yPosition);
+                    yPosition += 10;
+                }
+                
+                const incomeBeforeTax = operatingIncome + (statementData.other.length > 0 ? sumOtherItems(statementData.other) : 0);
+                doc.setFontSize(14);
+                doc.text('Income Before Taxes', 25, yPosition);
+                doc.text(formatCurrency(incomeBeforeTax), 150, yPosition);
+                yPosition += 15;
+                
+                // Tax Expense
+                if (statementData.tax.length > 0) {
+                    doc.text('Income Tax:', 20, yPosition);
+                    yPosition += 10;
+                    
+                    statementData.tax.forEach(item => {
+                        doc.setFontSize(12);
+                        doc.text(`  ${item.name}`, 25, yPosition);
+                        doc.text(formatCurrency(item.value), 150, yPosition);
+                        yPosition += 8;
+                    });
+                    yPosition += 5;
+                }
+                
+                const totalTax = sumItems(statementData.tax);
+                const incomeFromContinuing = incomeBeforeTax - totalTax;
+                
+                doc.setFontSize(14);
+                doc.text('Income from Continuing Operations', 25, yPosition);
+                doc.text(formatCurrency(incomeFromContinuing), 150, yPosition);
+                yPosition += 15;
+                
+                // Discontinued Operations
+                if (statementData.discontinued.length > 0) {
+                    doc.text('Discontinued Operations:', 20, yPosition);
+                    yPosition += 10;
+                    
+                    statementData.discontinued.forEach(item => {
+                        doc.setFontSize(12);
+                        const amount = item.name.includes('Income') || item.name.includes('Gain') ? item.value : -item.value;
+                        doc.text(`  ${item.name}`, 25, yPosition);
+                        doc.text(formatCurrency(amount), 150, yPosition);
+                        yPosition += 8;
+                    });
+                    
+                    const netDiscontinued = sumDiscontinuedItems(statementData.discontinued);
+                    doc.text('Net Income (Loss) from Discontinued Operations', 25, yPosition);
+                    doc.text(formatCurrency(netDiscontinued), 150, yPosition);
+                    yPosition += 15;
+                }
+                
+                const netIncome = incomeFromContinuing + (statementData.discontinued.length > 0 ? sumDiscontinuedItems(statementData.discontinued) : 0);
+                
+                // Net Income - highlighted
+                doc.setFontSize(16);
+                doc.setFont(undefined, 'bold');
+                doc.text('Net Income', 25, yPosition);
+                doc.text(formatCurrency(netIncome), 150, yPosition);
+                
+            } else {
+                // Single-step format
+                doc.setFontSize(14);
+                doc.text('Revenues:', 20, yPosition);
+                yPosition += 10;
+                
+                statementData.allRevenue.forEach(item => {
+                    doc.setFontSize(12);
+                    doc.text(`  ${item.name}`, 25, yPosition);
+                    doc.text(formatCurrency(item.value), 150, yPosition);
+                    yPosition += 8;
+                });
+                
+                const totalRevenue = sumItems(statementData.allRevenue);
+                doc.text('Total Revenues', 25, yPosition);
+                doc.text(formatCurrency(totalRevenue), 150, yPosition);
+                yPosition += 15;
+                
+                doc.setFontSize(14);
+                doc.text('Expenses:', 20, yPosition);
+                yPosition += 10;
+                
+                statementData.allExpense.forEach(item => {
+                    doc.setFontSize(12);
+                    doc.text(`  ${item.name}`, 25, yPosition);
+                    doc.text(formatCurrency(item.value), 150, yPosition);
+                    yPosition += 8;
+                });
+                
+                const totalExpense = sumItems(statementData.allExpense);
+                doc.text('Total Expenses', 25, yPosition);
+                doc.text(formatCurrency(totalExpense), 150, yPosition);
+                yPosition += 15;
+                
+                const netIncome = totalRevenue - totalExpense;
+                doc.setFontSize(16);
+                doc.setFont(undefined, 'bold');
+                doc.text('Net Income', 25, yPosition);
+                doc.text(formatCurrency(netIncome), 150, yPosition);
+            }
+            
+            // Save the PDF
+            const filename = `${companyName.replace(/\s+/g, '_')}_Income_Statement.pdf`;
+            doc.save(filename);
+        }
+
+        function printStatement() {
+            window.print();
+        }
+    </script>
+</body>
+</html>
